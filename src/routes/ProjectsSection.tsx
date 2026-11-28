@@ -1,8 +1,10 @@
-import { useNavigate } from "react-router-dom" // ✅ changed
+
+import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import { ArrowRight } from "lucide-react"
 import { useEffect, useState } from "react"
 import { getProjects, type Project } from "../api/projects"
+import fallbackProjects from "../data/projects.json"
 
 const container = {
   hidden: { opacity: 0 },
@@ -29,12 +31,40 @@ export default function ProjectsSection() {
   useEffect(() => {
     const fetchProjects = async () => {
       try {
-        const data = await getProjects()
+        const response: unknown = await getProjects()
 
-        const latestProjects = data.slice(0, 3)
-        setProjects(latestProjects)
+        // Handle different API response structures
+        const apiProjects = Array.isArray(response)
+          ? response
+          : typeof response === "object" && response !== null
+            ? "data" in response && Array.isArray(response.data)
+              ? response.data
+              : "projects" in response && Array.isArray(response.projects)
+                ? response.projects
+                : []
+            : []
+
+        // Use API data if available
+        if (apiProjects.length > 0) {
+          console.log("Projects loaded from API")
+
+          setProjects((apiProjects as Project[]).slice(0, 3))
+          return
+        }
+
+        // Fallback to JSON
+        console.warn("API returned no projects. Loading fallback JSON.")
+
+        setProjects((fallbackProjects as Project[]).slice(0, 3))
+
       } catch (error) {
-        console.error("Failed to fetch projects", error)
+        // API failed, use local JSON
+        console.error(
+          "Failed to fetch projects. Loading fallback JSON:",
+          error
+        )
+
+        setProjects((fallbackProjects as Project[]).slice(0, 3))
       }
     }
 
@@ -121,7 +151,7 @@ export default function ProjectsSection() {
         className="flex justify-center mt-5"
       >
         <button
-          onClick={() => navigate("/projects")} // ✅ fixed
+          onClick={() => navigate("/projects")}
           className="flex items-center px-4 py-2 rounded-lg cursor-pointer bg-white text-black font-semibold hover:opacity-90 transition"
         >
           View More Projects <ArrowRight />

@@ -1,7 +1,9 @@
+
 import { useNavigate } from 'react-router-dom'
 import { motion } from "framer-motion"
 import { useLayoutEffect, useEffect, useState } from "react"
-import { getProjects, type Project} from "../api/projects"
+import { getProjects, type Project } from "../api/projects"
+import fallbackProjects from "../data/projects.json"
 
 const container = {
   hidden: { opacity: 0 },
@@ -31,10 +33,40 @@ export default function AllProjectsPage() {
   useEffect(() => {
     const fetchProjects = async () => {
       try {
-        const data = await getProjects()
-        setProjects(data) // show all projects
+        // Handle different API response structures
+        const response: unknown = await getProjects()
+
+        const apiProjects = Array.isArray(response)
+          ? response
+          : typeof response === "object" && response !== null
+            ? "data" in response && Array.isArray(response.data)
+              ? response.data
+              : "projects" in response && Array.isArray(response.projects)
+                ? response.projects
+                : []
+            : []
+
+        // Use API projects if available
+        if (apiProjects && apiProjects.length > 0) {
+          console.log("Projects loaded from API")
+
+          setProjects(apiProjects)
+          return
+        }
+
+        // Fallback to local JSON
+        console.warn("API returned no projects. Loading fallback JSON.")
+
+        setProjects(fallbackProjects as Project[])
+
       } catch (error) {
-        console.error("Failed to fetch projects", error)
+        // API failed, use local JSON
+        console.error(
+          "Failed to fetch projects. Loading fallback JSON:",
+          error
+        )
+
+        setProjects(fallbackProjects as Project[])
       }
     }
 
@@ -117,7 +149,9 @@ export default function AllProjectsPage() {
         whileInView={{ opacity: 1 }}
         className="mt-2 pt-12 border-t border-white/10 text-center"
       >
-        <p className="text-gray-500 mb-6">Interested in working together?</p>
+        <p className="text-gray-500 mb-6">
+          Interested in working together?
+        </p>
 
         <button
           onClick={() => navigate("/")}
